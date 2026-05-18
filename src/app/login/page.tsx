@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import toast from "react-hot-toast";
 
 import { setAuthSession } from "@/lib/client-auth";
 
@@ -55,6 +56,7 @@ export default function LoginPage() {
     setErrors(validationErrors);
 
     if (Object.keys(validationErrors).length > 0) {
+      toast.error("Please fix the highlighted fields.");
       return;
     }
 
@@ -75,15 +77,20 @@ export default function LoginPage() {
       const data = (await response.json()) as LoginResponse;
 
       if (!response.ok || !data.token || !data.user) {
-        setFormError(data.message ?? "Unable to log in. Please try again.");
+        const message = data.message ?? "Unable to log in. Please try again.";
+        setFormError(message);
+        toast.error(message);
         return;
       }
 
       setAuthSession(data.token, data.user);
+      toast.success("Login successful.");
 
       router.push("/dashboard");
     } catch {
-      setFormError("Unable to reach the server. Please try again.");
+      const message = "Unable to reach the server. Please try again.";
+      setFormError(message);
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }
@@ -124,6 +131,7 @@ export default function LoginPage() {
                 name="email"
                 type="email"
                 autoComplete="email"
+                autoFocus
                 value={email}
                 disabled={isLoading}
                 onChange={(event) => setEmail(event.target.value)}

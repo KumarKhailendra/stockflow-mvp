@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 
-import { EmptyState, ErrorAlert, LoadingPanel } from "@/components/UiState";
+import AppShell from "@/components/AppShell";
+import DeleteConfirmationModal from "@/components/DeleteConfirmationModal";
+import { EmptyState, ErrorAlert, TableSkeleton } from "@/components/UiState";
 import { authHeaders, clearAuthSession, getStoredToken } from "@/lib/client-auth";
 
 type Product = {
@@ -30,6 +33,7 @@ export default function ProductsPage() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
 
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -68,12 +72,14 @@ export default function ProductsPage() {
 
         if (!response.ok || !data.products) {
           setError(data.message ?? "Unable to load products.");
+          toast.error(data.message ?? "Unable to load products.");
           return;
         }
 
         setProducts(data.products);
       } catch {
         setError("Unable to reach the server.");
+        toast.error("Unable to reach the server.");
       } finally {
         setIsLoading(false);
       }
@@ -82,13 +88,8 @@ export default function ProductsPage() {
     void fetchProducts();
   }, [router]);
 
-  async function handleDelete(productId: string) {
-    const product = products.find((item) => item.id === productId);
-    const confirmed = window.confirm(
-      `Delete ${product?.name ?? "this product"}? This cannot be undone.`,
-    );
-
-    if (!confirmed) {
+  async function handleDelete() {
+    if (!deleteTarget) {
       return;
     }
 
@@ -99,11 +100,11 @@ export default function ProductsPage() {
       return;
     }
 
-    setDeletingId(productId);
+    setDeletingId(deleteTarget.id);
     setError("");
 
     try {
-      const response = await fetch(`/api/products/${productId}`, {
+      const response = await fetch(`/api/products/${deleteTarget.id}`, {
         method: "DELETE",
         headers: authHeaders(token),
       });
@@ -111,21 +112,25 @@ export default function ProductsPage() {
 
       if (!response.ok) {
         setError(data.message ?? "Unable to delete product.");
+        toast.error(data.message ?? "Unable to delete product.");
         return;
       }
 
       setProducts((current) =>
-        current.filter((product) => product.id !== productId),
+        current.filter((product) => product.id !== deleteTarget.id),
       );
+      toast.success("Product deleted.");
+      setDeleteTarget(null);
     } catch {
       setError("Unable to reach the server.");
+      toast.error("Unable to reach the server.");
     } finally {
       setDeletingId(null);
     }
   }
 
   return (
-    <main className="min-h-screen bg-zinc-50 px-4 py-6 text-zinc-950 sm:px-6 lg:py-8">
+    <AppShell>
       <div className="mx-auto w-full max-w-7xl">
         <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
@@ -141,7 +146,7 @@ export default function ProductsPage() {
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
             <input
               className="h-11 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 sm:w-72"
-              placeholder="Search name or SKU"
+              placeholder="Search products by name or SKU"
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -159,7 +164,7 @@ export default function ProductsPage() {
 
         <section className="overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-sm">
           {isLoading ? (
-            <LoadingPanel message="Loading products..." />
+            <TableSkeleton />
           ) : filteredProducts.length === 0 ? (
             <EmptyState
               actionHref={products.length === 0 ? "/products/new" : undefined}
@@ -181,7 +186,7 @@ export default function ProductsPage() {
                     <th className="px-4 py-3 font-semibold">Qty</th>
                     <th className="px-4 py-3 font-semibold">Cost</th>
                     <th className="px-4 py-3 font-semibold">Price</th>
-                    <th className="px-4 py-3 font-semibold">Low stock</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
                     <th className="px-4 py-3 text-right font-semibold">Actions</th>
                   </tr>
                 </thead>
@@ -202,7 +207,9 @@ export default function ProductsPage() {
                       <td className="px-4 py-4">
                         ${product.sellingPrice.toFixed(2)}
                       </td>
-                      <td className="px-4 py-4">{product.lowStockThreshold}</td>
+                      <td className="px-4 py-4">
+                        <StockStatusBadge product={product} />
+                      </td>
                       <td className="px-4 py-4">
                         <div className="flex justify-end gap-2">
                           <Link
@@ -215,9 +222,9 @@ export default function ProductsPage() {
                             className="rounded-md border border-red-200 px-3 py-2 text-xs font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
                             type="button"
                             disabled={deletingId === product.id}
-                            onClick={() => void handleDelete(product.id)}
+                            onClick={() => setDeleteTarget(product)}
                           >
-                            {deletingId === product.id ? "Deleting" : "Delete"}
+                            Delete
                           </button>
                         </div>
                       </td>
@@ -229,6 +236,38 @@ export default function ProductsPage() {
           )}
         </section>
       </div>
-    </main>
+      {deleteTarget ? (
+        <DeleteConfirmationModal
+          isDeleting={deletingId === deleteTarget.id}
+          productName={deleteTarget.name}
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={() => void handleDelete()}
+        />
+      ) : null}
+    </AppShell>
+  );
+}
+
+function StockStatusBadge({ product }: { product: Product }) {
+  if (product.quantity === 0) {
+    return (
+      <span className="inline-flex rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-200">
+        Out of stock
+      </span>
+    );
+  }
+
+  if (product.quantity <= product.lowStockThreshold) {
+    return (
+      <span className="inline-flex rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-200">
+        Low stock
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200">
+      Healthy
+    </span>
   );
 }

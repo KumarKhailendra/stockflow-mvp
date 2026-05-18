@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import toast from "react-hot-toast";
 
 import ProductForm, {
   toProductPayload,
@@ -43,13 +44,18 @@ export default function NewProductPage() {
       }
 
       if (!response.ok) {
-        setFormError(data.message ?? "Unable to create product.");
+        const message = data.message ?? "Unable to create product.";
+        setFormError(message);
+        toast.error(message);
         return;
       }
 
+      toast.success("Product created.");
       router.push("/products");
     } catch {
-      setFormError("Unable to reach the server.");
+      const message = "Unable to reach the server.";
+      setFormError(message);
+      toast.error(message);
     } finally {
       setIsSubmitting(false);
     }

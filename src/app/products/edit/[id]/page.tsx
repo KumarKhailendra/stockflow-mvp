@@ -2,7 +2,9 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 
+import AppShell from "@/components/AppShell";
 import ProductForm, {
   toProductPayload,
   type ProductFormValues,
@@ -71,13 +73,17 @@ export default function EditProductPage() {
         }
 
         if (!response.ok || !data.product) {
-          setFormError(data.message ?? "Unable to load product.");
+          const message = data.message ?? "Unable to load product.";
+          setFormError(message);
+          toast.error(message);
           return;
         }
 
         setInitialValues(toFormValues(data.product));
       } catch {
-        setFormError("Unable to reach the server.");
+        const message = "Unable to reach the server.";
+        setFormError(message);
+        toast.error(message);
       } finally {
         setIsLoading(false);
       }
@@ -115,13 +121,18 @@ export default function EditProductPage() {
       }
 
       if (!response.ok) {
-        setFormError(data.message ?? "Unable to update product.");
+        const message = data.message ?? "Unable to update product.";
+        setFormError(message);
+        toast.error(message);
         return;
       }
 
+      toast.success("Product updated.");
       router.push("/products");
     } catch {
-      setFormError("Unable to reach the server.");
+      const message = "Unable to reach the server.";
+      setFormError(message);
+      toast.error(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -129,21 +140,21 @@ export default function EditProductPage() {
 
   if (isLoading) {
     return (
-      <main className="min-h-screen bg-zinc-50 px-4 py-6 text-zinc-950 sm:px-6 lg:py-8">
+      <AppShell>
         <div className="mx-auto w-full max-w-4xl">
           <LoadingPanel message="Loading product..." />
         </div>
-      </main>
+      </AppShell>
     );
   }
 
   if (!initialValues) {
     return (
-      <main className="min-h-screen bg-zinc-50 px-4 py-6 text-zinc-950 sm:px-6 lg:py-8">
+      <AppShell>
         <div className="mx-auto w-full max-w-4xl">
           <ErrorAlert message={formError || "Product could not be loaded."} />
         </div>
-      </main>
+      </AppShell>
     );
   }
 

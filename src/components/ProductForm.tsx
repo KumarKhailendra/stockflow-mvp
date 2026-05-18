@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
+import toast from "react-hot-toast";
+
+import AppShell from "@/components/AppShell";
 
 export type ProductFormValues = {
   name: string;
@@ -106,6 +109,7 @@ export default function ProductForm({
     setErrors(validationErrors);
 
     if (Object.keys(validationErrors).length > 0) {
+      toast.error("Please fix the highlighted fields.");
       return;
     }
 
@@ -113,7 +117,7 @@ export default function ProductForm({
   }
 
   return (
-    <main className="min-h-screen bg-zinc-50 px-4 py-6 text-zinc-950 sm:px-6 lg:py-8">
+    <AppShell>
       <div className="mx-auto w-full max-w-4xl">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -221,7 +225,7 @@ export default function ProductForm({
           </form>
         </section>
       </div>
-    </main>
+    </AppShell>
   );
 }
 
@@ -250,6 +254,7 @@ function Field({
         id={name}
         min={type === "number" ? 0 : undefined}
         name={name}
+        autoFocus={name === "name"}
         step={type === "number" ? "0.01" : undefined}
         type={type}
         value={value}

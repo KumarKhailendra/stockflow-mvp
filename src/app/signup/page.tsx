@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import toast from "react-hot-toast";
 
 type OrganizationResponse = {
   message?: string;
@@ -83,6 +84,7 @@ export default function SignupPage() {
     setErrors(validationErrors);
 
     if (Object.keys(validationErrors).length > 0) {
+      toast.error("Please fix the highlighted fields.");
       return;
     }
 
@@ -101,10 +103,11 @@ export default function SignupPage() {
         (await organizationResponse.json()) as OrganizationResponse;
 
       if (!organizationResponse.ok || !organizationData.organization) {
-        setFormError(
+        const message =
           organizationData.message ??
-            "Unable to create organization. Please try again.",
-        );
+          "Unable to create organization. Please try again.";
+        setFormError(message);
+        toast.error(message);
         return;
       }
 
@@ -124,13 +127,18 @@ export default function SignupPage() {
       const signupData = (await signupResponse.json()) as SignupResponse;
 
       if (!signupResponse.ok) {
-        setFormError(signupData.message ?? "Unable to create account.");
+        const message = signupData.message ?? "Unable to create account.";
+        setFormError(message);
+        toast.error(message);
         return;
       }
 
+      toast.success("Account created. Please sign in.");
       router.push("/login");
     } catch {
-      setFormError("Unable to reach the server. Please try again.");
+      const message = "Unable to reach the server. Please try again.";
+      setFormError(message);
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }
@@ -174,6 +182,7 @@ export default function SignupPage() {
                 name="organizationName"
                 type="text"
                 autoComplete="organization"
+                autoFocus
                 value={organizationName}
                 disabled={isLoading}
                 onChange={(event) => setOrganizationName(event.target.value)}

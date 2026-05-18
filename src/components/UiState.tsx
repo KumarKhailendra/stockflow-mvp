@@ -21,6 +21,54 @@ export function LoadingPanel({ message }: { message: string }) {
   );
 }
 
+export function StatCardSkeleton() {
+  return (
+    <div className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+      <div className="h-3 w-28 animate-pulse rounded bg-zinc-200" />
+      <div className="mt-4 h-8 w-20 animate-pulse rounded bg-zinc-200" />
+    </div>
+  );
+}
+
+export function TableSkeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-sm">
+      <div className="border-b border-zinc-200 bg-zinc-50 px-4 py-3">
+        <div className="h-3 w-40 animate-pulse rounded bg-zinc-200" />
+      </div>
+      <div className="divide-y divide-zinc-100">
+        {Array.from({ length: rows }).map((_, index) => (
+          <div className="grid grid-cols-6 gap-4 px-4 py-4" key={index}>
+            <div className="col-span-2 h-4 animate-pulse rounded bg-zinc-200" />
+            <div className="h-4 animate-pulse rounded bg-zinc-200" />
+            <div className="h-4 animate-pulse rounded bg-zinc-200" />
+            <div className="h-4 animate-pulse rounded bg-zinc-200" />
+            <div className="h-4 animate-pulse rounded bg-zinc-200" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function FormSkeleton() {
+  return (
+    <div className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm sm:p-6">
+      <div className="grid gap-5 md:grid-cols-2">
+        <div className="h-16 animate-pulse rounded bg-zinc-100" />
+        <div className="h-16 animate-pulse rounded bg-zinc-100" />
+      </div>
+      <div className="mt-5 h-28 animate-pulse rounded bg-zinc-100" />
+      <div className="mt-5 grid gap-5 md:grid-cols-4">
+        <div className="h-16 animate-pulse rounded bg-zinc-100" />
+        <div className="h-16 animate-pulse rounded bg-zinc-100" />
+        <div className="h-16 animate-pulse rounded bg-zinc-100" />
+        <div className="h-16 animate-pulse rounded bg-zinc-100" />
+      </div>
+    </div>
+  );
+}
+
 export function EmptyState({
   title,
   description,

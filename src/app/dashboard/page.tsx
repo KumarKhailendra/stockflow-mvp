@@ -3,8 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 
-import { EmptyState, ErrorAlert, LoadingPanel } from "@/components/UiState";
+import AppShell from "@/components/AppShell";
+import {
+  EmptyState,
+  ErrorAlert,
+  StatCardSkeleton,
+  TableSkeleton,
+} from "@/components/UiState";
 import { authHeaders, clearAuthSession, getStoredToken } from "@/lib/client-auth";
 
 type Product = {
@@ -64,12 +71,14 @@ export default function DashboardPage() {
 
         if (!response.ok || !data.products) {
           setError(data.message ?? "Unable to load dashboard data.");
+          toast.error(data.message ?? "Unable to load dashboard data.");
           return;
         }
 
         setProducts(data.products);
       } catch {
         setError("Unable to reach the server.");
+        toast.error("Unable to reach the server.");
       } finally {
         setIsLoading(false);
       }
@@ -79,7 +88,7 @@ export default function DashboardPage() {
   }, [router]);
 
   return (
-    <main className="min-h-screen bg-zinc-50 px-4 py-6 text-zinc-950 sm:px-6 lg:py-8">
+    <AppShell>
       <div className="mx-auto w-full max-w-7xl">
         <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
@@ -112,7 +121,14 @@ export default function DashboardPage() {
         {error ? <div className="mb-4"><ErrorAlert message={error} /></div> : null}
 
         {isLoading ? (
-          <LoadingPanel message="Loading dashboard..." />
+          <div className="space-y-6">
+            <section className="grid gap-4 md:grid-cols-3">
+              <StatCardSkeleton />
+              <StatCardSkeleton />
+              <StatCardSkeleton />
+            </section>
+            <TableSkeleton rows={4} />
+          </div>
         ) : (
           <>
             <section className="grid gap-4 md:grid-cols-3">
@@ -128,6 +144,21 @@ export default function DashboardPage() {
                 label="Low stock products"
                 tone={lowStockProducts.length > 0 ? "warning" : "default"}
                 value={lowStockProducts.length.toLocaleString()}
+              />
+            </section>
+
+            <section className="mt-6 grid gap-4 sm:grid-cols-2">
+              <QuickAction
+                description="Add a new item to your organization inventory."
+                href="/products/new"
+                label="Add Product"
+                title="Create a product"
+              />
+              <QuickAction
+                description="Search, edit, and manage your product catalog."
+                href="/products"
+                label="View Products"
+                title="Manage inventory"
               />
             </section>
 
@@ -195,7 +226,32 @@ export default function DashboardPage() {
           </>
         )}
       </div>
-    </main>
+    </AppShell>
+  );
+}
+
+function QuickAction({
+  title,
+  description,
+  href,
+  label,
+}: {
+  title: string;
+  description: string;
+  href: string;
+  label: string;
+}) {
+  return (
+    <Link
+      className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm transition hover:border-teal-200 hover:bg-teal-50/40"
+      href={href}
+    >
+      <h2 className="text-base font-semibold">{title}</h2>
+      <p className="mt-2 text-sm leading-6 text-zinc-600">{description}</p>
+      <span className="mt-4 inline-flex text-sm font-semibold text-teal-700">
+        {label}
+      </span>
+    </Link>
   );
 }
 
