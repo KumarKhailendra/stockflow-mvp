@@ -118,6 +118,64 @@ function isDuplicateKeyError(error: unknown): boolean {
   );
 }
 
+export async function GET(request: NextRequest, context: RouteContext) {
+  try {
+    const organizationId = await getOrganizationId(request);
+    const { id } = await context.params;
+
+    if (!organizationId) {
+      return NextResponse.json(
+        { message: "Unauthorized. Organization context is missing." },
+        { status: 401 },
+      );
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json(
+        { message: "Product id must be a valid MongoDB ObjectId." },
+        { status: 400 },
+      );
+    }
+
+    await connectDB();
+
+    const product = await Product.findOne({ _id: id, organizationId });
+
+    if (!product) {
+      return NextResponse.json(
+        { message: "Product not found." },
+        { status: 404 },
+      );
+    }
+
+    return NextResponse.json(
+      {
+        product: {
+          id: product._id.toString(),
+          organizationId: product.organizationId.toString(),
+          name: product.name,
+          sku: product.sku,
+          description: product.description,
+          quantity: product.quantity,
+          costPrice: product.costPrice,
+          sellingPrice: product.sellingPrice,
+          lowStockThreshold: product.lowStockThreshold,
+          createdAt: product.createdAt,
+          updatedAt: product.updatedAt,
+        },
+      },
+      { status: 200 },
+    );
+  } catch (error) {
+    console.error("Product detail failed:", error);
+
+    return NextResponse.json(
+      { message: "Something went wrong while fetching the product." },
+      { status: 500 },
+    );
+  }
+}
+
 export async function PUT(request: NextRequest, context: RouteContext) {
   try {
     const organizationId = await getOrganizationId(request);
