@@ -107,6 +107,51 @@ const openApiDocument = {
         },
       },
     },
+    "/api/auth/login": {
+      post: {
+        tags: ["Auth"],
+        summary: "Login with email and password",
+        description:
+          "Authenticates a user, compares the hashed password, and returns a JWT containing the user id and organization id.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["email", "password"],
+                properties: {
+                  email: {
+                    type: "string",
+                    format: "email",
+                    example: "owner@example.com",
+                  },
+                  password: {
+                    type: "string",
+                    format: "password",
+                    example: "Password123!",
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Login successful",
+          },
+          "400": {
+            description: "Missing email/password or invalid JSON",
+          },
+          "401": {
+            description: "Invalid email or password",
+          },
+          "500": {
+            description: "Server, database, or JWT configuration error",
+          },
+        },
+      },
+    },
   },
 };
 
