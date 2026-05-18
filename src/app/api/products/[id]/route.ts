@@ -1,8 +1,8 @@
 import mongoose from "mongoose";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { getOrganizationId } from "@/lib/api-auth";
 import connectDB from "@/lib/db";
-import { getTokenFromRequest, verifyJwtToken } from "@/middleware/auth";
 import Product from "@/models/Product";
 
 type RouteContext = {
@@ -28,30 +28,8 @@ type ProductInput = {
   quantity: number;
   costPrice: number;
   sellingPrice: number;
-  lowStockThreshold: number;
+  lowStockThreshold?: number;
 };
-
-async function getOrganizationId(request: NextRequest): Promise<string | null> {
-  const organizationId = request.headers.get("x-organization-id");
-
-  if (organizationId) {
-    return organizationId;
-  }
-
-  const token = getTokenFromRequest(request);
-
-  if (!token) {
-    return null;
-  }
-
-  try {
-    const user = await verifyJwtToken(token);
-
-    return user.organizationId;
-  } catch {
-    return null;
-  }
-}
 
 function toRequiredString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -87,13 +65,21 @@ function validateProductBody(body: ProductRequestBody):
   if (
     quantity === null ||
     costPrice === null ||
-    sellingPrice === null ||
-    lowStockThreshold === null
+    sellingPrice === null
   ) {
     return {
       error:
-        "quantity, costPrice, sellingPrice, and lowStockThreshold must be non-negative numbers.",
+        "quantity, costPrice, and sellingPrice must be non-negative numbers.",
     };
+  }
+
+  if (
+    body.lowStockThreshold !== undefined &&
+    body.lowStockThreshold !== null &&
+    body.lowStockThreshold !== "" &&
+    lowStockThreshold === null
+  ) {
+    return { error: "lowStockThreshold must be a non-negative number." };
   }
 
   return {
@@ -104,7 +90,7 @@ function validateProductBody(body: ProductRequestBody):
       quantity,
       costPrice,
       sellingPrice,
-      lowStockThreshold,
+      ...(lowStockThreshold !== null ? { lowStockThreshold } : {}),
     },
   };
 }
@@ -204,9 +190,17 @@ export async function PUT(request: NextRequest, context: RouteContext) {
 
     await connectDB();
 
+    const shouldUseOrganizationDefault =
+      body.lowStockThreshold === null || body.lowStockThreshold === "";
+
     const product = await Product.findOneAndUpdate(
       { _id: id, organizationId },
-      { $set: result.data },
+      {
+        $set: result.data,
+        ...(shouldUseOrganizationDefault
+          ? { $unset: { lowStockThreshold: "" } }
+          : {}),
+      },
       { new: true, runValidators: true },
     );
 

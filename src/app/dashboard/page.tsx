@@ -21,7 +21,7 @@ type Product = {
   quantity: number;
   costPrice: number;
   sellingPrice: number;
-  lowStockThreshold: number;
+  lowStockThreshold?: number;
 };
 
 type ProductsResponse = {
@@ -29,18 +29,28 @@ type ProductsResponse = {
   products?: Product[];
 };
 
+type SettingsResponse = {
+  message?: string;
+  settings?: {
+    defaultLowStockThreshold: number;
+  };
+};
+
 export default function DashboardPage() {
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>([]);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [defaultLowStockThreshold, setDefaultLowStockThreshold] = useState(5);
 
   const lowStockProducts = useMemo(
     () =>
       products.filter(
-        (product) => product.quantity <= product.lowStockThreshold,
+        (product) =>
+          product.quantity <=
+          (product.lowStockThreshold ?? defaultLowStockThreshold),
       ),
-    [products],
+    [defaultLowStockThreshold, products],
   );
 
   const totalInventoryQuantity = useMemo(
@@ -58,12 +68,21 @@ export default function DashboardPage() {
       }
 
       try {
-        const response = await fetch("/api/products", {
-          headers: authHeaders(token),
-        });
-        const data = (await response.json()) as ProductsResponse;
+        const [productsResponse, settingsResponse] = await Promise.all([
+          fetch("/api/products", {
+            headers: authHeaders(token),
+          }),
+          fetch("/api/settings", {
+            headers: authHeaders(token),
+          }),
+        ]);
 
-        if (response.status === 401) {
+        const response = productsResponse;
+        const data = (await response.json()) as ProductsResponse;
+        const settingsData =
+          (await settingsResponse.json()) as SettingsResponse;
+
+        if (response.status === 401 || settingsResponse.status === 401) {
           clearAuthSession();
           router.push("/login");
           return;
@@ -73,6 +92,12 @@ export default function DashboardPage() {
           setError(data.message ?? "Unable to load dashboard data.");
           toast.error(data.message ?? "Unable to load dashboard data.");
           return;
+        }
+
+        if (settingsResponse.ok && settingsData.settings) {
+          setDefaultLowStockThreshold(
+            settingsData.settings.defaultLowStockThreshold,
+          );
         }
 
         setProducts(data.products);
@@ -211,7 +236,8 @@ export default function DashboardPage() {
                             {product.quantity}
                           </td>
                           <td className="px-4 py-4">
-                            {product.lowStockThreshold}
+                            {product.lowStockThreshold ??
+                              defaultLowStockThreshold}
                           </td>
                           <td className="px-4 py-4">
                             ${product.sellingPrice.toFixed(2)}

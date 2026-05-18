@@ -20,7 +20,7 @@ type Product = {
   quantity: number;
   costPrice: number;
   sellingPrice: number;
-  lowStockThreshold: number;
+  lowStockThreshold?: number;
 };
 
 type ProductResponse = {
@@ -36,7 +36,10 @@ function toFormValues(product: Product): ProductFormValues {
     quantity: String(product.quantity),
     costPrice: String(product.costPrice),
     sellingPrice: String(product.sellingPrice),
-    lowStockThreshold: String(product.lowStockThreshold),
+    lowStockThreshold:
+      product.lowStockThreshold === undefined
+        ? ""
+        : String(product.lowStockThreshold),
   };
 }
 

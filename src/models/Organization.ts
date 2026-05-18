@@ -7,6 +7,12 @@ const organizationSchema = new Schema(
       required: true,
       trim: true,
     },
+    defaultLowStockThreshold: {
+      type: Number,
+      required: true,
+      min: 1,
+      default: 5,
+    },
   },
   {
     timestamps: true,

@@ -42,9 +42,7 @@ const productSchema = new Schema(
     },
     lowStockThreshold: {
       type: Number,
-      required: true,
       min: 0,
-      default: 0,
     },
   },
   {

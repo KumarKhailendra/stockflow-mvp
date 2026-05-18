@@ -18,12 +18,19 @@ type Product = {
   quantity: number;
   costPrice: number;
   sellingPrice: number;
-  lowStockThreshold: number;
+  lowStockThreshold?: number;
 };
 
 type ProductsResponse = {
   message?: string;
   products?: Product[];
+};
+
+type SettingsResponse = {
+  message?: string;
+  settings?: {
+    defaultLowStockThreshold: number;
+  };
 };
 
 export default function ProductsPage() {
@@ -34,6 +41,7 @@ export default function ProductsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [defaultLowStockThreshold, setDefaultLowStockThreshold] = useState(5);
 
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -59,12 +67,21 @@ export default function ProductsPage() {
       }
 
       try {
-        const response = await fetch("/api/products", {
-          headers: authHeaders(token),
-        });
-        const data = (await response.json()) as ProductsResponse;
+        const [productsResponse, settingsResponse] = await Promise.all([
+          fetch("/api/products", {
+            headers: authHeaders(token),
+          }),
+          fetch("/api/settings", {
+            headers: authHeaders(token),
+          }),
+        ]);
 
-        if (response.status === 401) {
+        const response = productsResponse;
+        const data = (await response.json()) as ProductsResponse;
+        const settingsData =
+          (await settingsResponse.json()) as SettingsResponse;
+
+        if (response.status === 401 || settingsResponse.status === 401) {
           clearAuthSession();
           router.push("/login");
           return;
@@ -74,6 +91,12 @@ export default function ProductsPage() {
           setError(data.message ?? "Unable to load products.");
           toast.error(data.message ?? "Unable to load products.");
           return;
+        }
+
+        if (settingsResponse.ok && settingsData.settings) {
+          setDefaultLowStockThreshold(
+            settingsData.settings.defaultLowStockThreshold,
+          );
         }
 
         setProducts(data.products);
@@ -208,7 +231,10 @@ export default function ProductsPage() {
                         ${product.sellingPrice.toFixed(2)}
                       </td>
                       <td className="px-4 py-4">
-                        <StockStatusBadge product={product} />
+                        <StockStatusBadge
+                          defaultLowStockThreshold={defaultLowStockThreshold}
+                          product={product}
+                        />
                       </td>
                       <td className="px-4 py-4">
                         <div className="flex justify-end gap-2">
@@ -248,7 +274,25 @@ export default function ProductsPage() {
   );
 }
 
-function StockStatusBadge({ product }: { product: Product }) {
+function getEffectiveThreshold(
+  product: Product,
+  defaultLowStockThreshold: number,
+) {
+  return product.lowStockThreshold ?? defaultLowStockThreshold;
+}
+
+function StockStatusBadge({
+  product,
+  defaultLowStockThreshold,
+}: {
+  product: Product;
+  defaultLowStockThreshold: number;
+}) {
+  const effectiveThreshold = getEffectiveThreshold(
+    product,
+    defaultLowStockThreshold,
+  );
+
   if (product.quantity === 0) {
     return (
       <span className="inline-flex rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-200">
@@ -257,7 +301,7 @@ function StockStatusBadge({ product }: { product: Product }) {
     );
   }
 
-  if (product.quantity <= product.lowStockThreshold) {
+  if (product.quantity <= effectiveThreshold) {
     return (
       <span className="inline-flex rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-200">
         Low stock

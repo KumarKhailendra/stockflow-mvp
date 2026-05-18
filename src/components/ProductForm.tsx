@@ -57,7 +57,6 @@ function validate(values: ProductFormValues): ProductFormErrors {
     "quantity",
     "costPrice",
     "sellingPrice",
-    "lowStockThreshold",
   ] as const) {
     const value = Number(values[field]);
 
@@ -65,6 +64,14 @@ function validate(values: ProductFormValues): ProductFormErrors {
       errors[field] = "This value is required.";
     } else if (!Number.isFinite(value) || value < 0) {
       errors[field] = "Enter a non-negative number.";
+    }
+  }
+
+  if (values.lowStockThreshold.trim()) {
+    const lowStockThreshold = Number(values.lowStockThreshold);
+
+    if (!Number.isFinite(lowStockThreshold) || lowStockThreshold < 0) {
+      errors.lowStockThreshold = "Enter a non-negative number.";
     }
   }
 
@@ -79,7 +86,9 @@ export function toProductPayload(values: ProductFormValues) {
     quantity: Number(values.quantity),
     costPrice: Number(values.costPrice),
     sellingPrice: Number(values.sellingPrice),
-    lowStockThreshold: Number(values.lowStockThreshold),
+    ...(values.lowStockThreshold.trim()
+      ? { lowStockThreshold: Number(values.lowStockThreshold) }
+      : { lowStockThreshold: null }),
   };
 }
 
@@ -203,6 +212,7 @@ export default function ProductForm({
                 name="lowStockThreshold"
                 type="number"
                 value={values.lowStockThreshold}
+                helperText="Leave empty to use organization default threshold."
                 onChange={(value) => updateField("lowStockThreshold", value)}
               />
             </div>
@@ -235,6 +245,7 @@ function Field({
   value,
   error,
   type = "text",
+  helperText,
   onChange,
 }: {
   label: string;
@@ -242,6 +253,7 @@ function Field({
   value: string;
   error?: string;
   type?: string;
+  helperText?: string;
   onChange: (value: string) => void;
 }) {
   return (
@@ -261,6 +273,9 @@ function Field({
         onChange={(event) => onChange(event.target.value)}
       />
       {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
+      {!error && helperText ? (
+        <p className="mt-2 text-xs text-zinc-500">{helperText}</p>
+      ) : null}
     </div>
   );
 }
