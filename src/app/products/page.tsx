@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+import { EmptyState, ErrorAlert, LoadingPanel } from "@/components/UiState";
+import { authHeaders, clearAuthSession, getStoredToken } from "@/lib/client-auth";
+
 type Product = {
   id: string;
   name: string;
@@ -19,10 +22,6 @@ type ProductsResponse = {
   message?: string;
   products?: Product[];
 };
-
-function getToken(): string | null {
-  return localStorage.getItem("stockflow_token");
-}
 
 export default function ProductsPage() {
   const router = useRouter();
@@ -48,7 +47,7 @@ export default function ProductsPage() {
 
   useEffect(() => {
     async function fetchProducts() {
-      const token = getToken();
+      const token = getStoredToken();
 
       if (!token) {
         router.push("/login");
@@ -57,14 +56,12 @@ export default function ProductsPage() {
 
       try {
         const response = await fetch("/api/products", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: authHeaders(token),
         });
         const data = (await response.json()) as ProductsResponse;
 
         if (response.status === 401) {
-          localStorage.removeItem("stockflow_token");
+          clearAuthSession();
           router.push("/login");
           return;
         }
@@ -86,13 +83,16 @@ export default function ProductsPage() {
   }, [router]);
 
   async function handleDelete(productId: string) {
-    const confirmed = window.confirm("Delete this product?");
+    const product = products.find((item) => item.id === productId);
+    const confirmed = window.confirm(
+      `Delete ${product?.name ?? "this product"}? This cannot be undone.`,
+    );
 
     if (!confirmed) {
       return;
     }
 
-    const token = getToken();
+    const token = getStoredToken();
 
     if (!token) {
       router.push("/login");
@@ -105,9 +105,7 @@ export default function ProductsPage() {
     try {
       const response = await fetch(`/api/products/${productId}`, {
         method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: authHeaders(token),
       });
       const data = (await response.json()) as { message?: string };
 
@@ -127,7 +125,7 @@ export default function ProductsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-zinc-50 px-6 py-8 text-zinc-950">
+    <main className="min-h-screen bg-zinc-50 px-4 py-6 text-zinc-950 sm:px-6 lg:py-8">
       <div className="mx-auto w-full max-w-7xl">
         <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
@@ -140,7 +138,7 @@ export default function ProductsPage() {
             </p>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
             <input
               className="h-11 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 sm:w-72"
               placeholder="Search name or SKU"
@@ -157,20 +155,22 @@ export default function ProductsPage() {
           </div>
         </header>
 
-        {error ? (
-          <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </div>
-        ) : null}
+        {error ? <div className="mb-4"><ErrorAlert message={error} /></div> : null}
 
         <section className="overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-sm">
           {isLoading ? (
-            <div className="p-8 text-sm text-zinc-600">Loading products...</div>
+            <LoadingPanel message="Loading products..." />
           ) : filteredProducts.length === 0 ? (
-            <div className="p-8 text-sm text-zinc-600">
-              No products found. Create your first product to start tracking
-              inventory.
-            </div>
+            <EmptyState
+              actionHref={products.length === 0 ? "/products/new" : undefined}
+              actionLabel={products.length === 0 ? "Create product" : undefined}
+              description={
+                products.length === 0
+                  ? "Create your first product to start tracking inventory."
+                  : "No product name or SKU matches your search."
+              }
+              title={products.length === 0 ? "No products yet" : "No matches found"}
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[900px] text-left text-sm">

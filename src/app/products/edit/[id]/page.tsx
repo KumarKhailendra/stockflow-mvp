@@ -7,6 +7,8 @@ import ProductForm, {
   toProductPayload,
   type ProductFormValues,
 } from "@/components/ProductForm";
+import { ErrorAlert, LoadingPanel } from "@/components/UiState";
+import { authHeaders, clearAuthSession, getStoredToken } from "@/lib/client-auth";
 
 type Product = {
   id: string;
@@ -49,7 +51,7 @@ export default function EditProductPage() {
 
   useEffect(() => {
     async function fetchProduct() {
-      const token = localStorage.getItem("stockflow_token");
+      const token = getStoredToken();
 
       if (!token) {
         router.push("/login");
@@ -58,14 +60,12 @@ export default function EditProductPage() {
 
       try {
         const response = await fetch(`/api/products/${productId}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: authHeaders(token),
         });
         const data = (await response.json()) as ProductResponse;
 
         if (response.status === 401) {
-          localStorage.removeItem("stockflow_token");
+          clearAuthSession();
           router.push("/login");
           return;
         }
@@ -87,7 +87,7 @@ export default function EditProductPage() {
   }, [productId, router]);
 
   async function handleSubmit(values: ProductFormValues) {
-    const token = localStorage.getItem("stockflow_token");
+    const token = getStoredToken();
 
     if (!token) {
       router.push("/login");
@@ -101,7 +101,7 @@ export default function EditProductPage() {
       const response = await fetch(`/api/products/${productId}`, {
         method: "PUT",
         headers: {
-          Authorization: `Bearer ${token}`,
+          ...authHeaders(token),
           "Content-Type": "application/json",
         },
         body: JSON.stringify(toProductPayload(values)),
@@ -109,7 +109,7 @@ export default function EditProductPage() {
       const data = (await response.json()) as { message?: string };
 
       if (response.status === 401) {
-        localStorage.removeItem("stockflow_token");
+        clearAuthSession();
         router.push("/login");
         return;
       }
@@ -129,9 +129,9 @@ export default function EditProductPage() {
 
   if (isLoading) {
     return (
-      <main className="min-h-screen bg-zinc-50 px-6 py-8 text-zinc-950">
-        <div className="mx-auto w-full max-w-4xl rounded-lg border border-zinc-200 bg-white p-8 text-sm text-zinc-600 shadow-sm">
-          Loading product...
+      <main className="min-h-screen bg-zinc-50 px-4 py-6 text-zinc-950 sm:px-6 lg:py-8">
+        <div className="mx-auto w-full max-w-4xl">
+          <LoadingPanel message="Loading product..." />
         </div>
       </main>
     );
@@ -139,9 +139,9 @@ export default function EditProductPage() {
 
   if (!initialValues) {
     return (
-      <main className="min-h-screen bg-zinc-50 px-6 py-8 text-zinc-950">
-        <div className="mx-auto w-full max-w-4xl rounded-lg border border-red-200 bg-red-50 p-8 text-sm text-red-700">
-          {formError || "Product could not be loaded."}
+      <main className="min-h-screen bg-zinc-50 px-4 py-6 text-zinc-950 sm:px-6 lg:py-8">
+        <div className="mx-auto w-full max-w-4xl">
+          <ErrorAlert message={formError || "Product could not be loaded."} />
         </div>
       </main>
     );

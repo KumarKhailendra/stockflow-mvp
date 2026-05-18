@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
+import { setAuthSession } from "@/lib/client-auth";
+
 type LoginResponse = {
   message?: string;
   token?: string;
@@ -30,6 +32,8 @@ function validateLoginForm(email: string, password: string): LoginErrors {
 
   if (!password) {
     errors.password = "Password is required.";
+  } else if (password.length < 8) {
+    errors.password = "Password must be at least 8 characters.";
   }
 
   return errors;
@@ -75,9 +79,7 @@ export default function LoginPage() {
         return;
       }
 
-      localStorage.setItem("stockflow_token", data.token);
-      localStorage.setItem("stockflow_user", JSON.stringify(data.user));
-      document.cookie = `token=${data.token}; path=/; max-age=604800; samesite=lax`;
+      setAuthSession(data.token, data.user);
 
       router.push("/dashboard");
     } catch {
@@ -88,13 +90,13 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-zinc-50 px-6 py-10 text-zinc-950">
-      <div className="mx-auto grid min-h-[calc(100vh-5rem)] w-full max-w-6xl items-center gap-12 lg:grid-cols-[1fr_440px]">
+    <main className="min-h-screen bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:py-10">
+      <div className="mx-auto grid min-h-[calc(100vh-5rem)] w-full max-w-6xl items-center gap-8 lg:grid-cols-[1fr_440px] lg:gap-12">
         <section className="max-w-xl">
           <p className="text-sm font-semibold uppercase tracking-widest text-teal-700">
             StockFlow MVP
           </p>
-          <h1 className="mt-5 text-5xl font-semibold leading-tight">
+          <h1 className="mt-5 text-4xl font-semibold leading-tight lg:text-5xl">
             Sign in to manage inventory with tenant-aware controls.
           </h1>
           <p className="mt-5 text-lg leading-8 text-zinc-600">
@@ -103,7 +105,7 @@ export default function LoginPage() {
           </p>
         </section>
 
-        <section className="rounded-lg border border-zinc-200 bg-white p-8 shadow-sm">
+        <section className="rounded-lg border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
           <div>
             <h2 className="text-2xl font-semibold">Welcome back</h2>
             <p className="mt-2 text-sm text-zinc-600">
@@ -117,12 +119,13 @@ export default function LoginPage() {
                 Email
               </label>
               <input
-                className="mt-2 h-11 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+                className="mt-2 h-11 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 disabled:bg-zinc-100"
                 id="email"
                 name="email"
                 type="email"
                 autoComplete="email"
                 value={email}
+                disabled={isLoading}
                 onChange={(event) => setEmail(event.target.value)}
               />
               {errors.email ? (
@@ -138,12 +141,13 @@ export default function LoginPage() {
                 Password
               </label>
               <input
-                className="mt-2 h-11 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+                className="mt-2 h-11 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 disabled:bg-zinc-100"
                 id="password"
                 name="password"
                 type="password"
                 autoComplete="current-password"
                 value={password}
+                disabled={isLoading}
                 onChange={(event) => setPassword(event.target.value)}
               />
               {errors.password ? (

@@ -7,6 +7,7 @@ import ProductForm, {
   toProductPayload,
   type ProductFormValues,
 } from "@/components/ProductForm";
+import { authHeaders, clearAuthSession, getStoredToken } from "@/lib/client-auth";
 
 export default function NewProductPage() {
   const router = useRouter();
@@ -14,7 +15,7 @@ export default function NewProductPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(values: ProductFormValues) {
-    const token = localStorage.getItem("stockflow_token");
+    const token = getStoredToken();
 
     if (!token) {
       router.push("/login");
@@ -28,7 +29,7 @@ export default function NewProductPage() {
       const response = await fetch("/api/products", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${token}`,
+          ...authHeaders(token),
           "Content-Type": "application/json",
         },
         body: JSON.stringify(toProductPayload(values)),
@@ -36,7 +37,7 @@ export default function NewProductPage() {
       const data = (await response.json()) as { message?: string };
 
       if (response.status === 401) {
-        localStorage.removeItem("stockflow_token");
+        clearAuthSession();
         router.push("/login");
         return;
       }

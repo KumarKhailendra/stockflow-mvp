@@ -40,10 +40,14 @@ function validate(values: ProductFormValues): ProductFormErrors {
 
   if (!values.name.trim()) {
     errors.name = "Product name is required.";
+  } else if (values.name.trim().length < 2) {
+    errors.name = "Product name is too short.";
   }
 
   if (!values.sku.trim()) {
     errors.sku = "SKU is required.";
+  } else if (!/^[A-Za-z0-9-_]+$/.test(values.sku.trim())) {
+    errors.sku = "Use letters, numbers, dashes, or underscores.";
   }
 
   for (const field of [
@@ -54,7 +58,9 @@ function validate(values: ProductFormValues): ProductFormErrors {
   ] as const) {
     const value = Number(values[field]);
 
-    if (!Number.isFinite(value) || value < 0) {
+    if (!values[field].trim()) {
+      errors[field] = "This value is required.";
+    } else if (!Number.isFinite(value) || value < 0) {
       errors[field] = "Enter a non-negative number.";
     }
   }
@@ -107,9 +113,9 @@ export default function ProductForm({
   }
 
   return (
-    <main className="min-h-screen bg-zinc-50 px-6 py-8 text-zinc-950">
+    <main className="min-h-screen bg-zinc-50 px-4 py-6 text-zinc-950 sm:px-6 lg:py-8">
       <div className="mx-auto w-full max-w-4xl">
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold uppercase tracking-widest text-teal-700">
               Inventory
@@ -125,7 +131,7 @@ export default function ProductForm({
           </Link>
         </div>
 
-        <section className="rounded-lg border border-zinc-200 bg-white p-6 shadow-sm">
+        <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm sm:p-6">
           <form className="grid gap-5" onSubmit={handleSubmit}>
             <div className="grid gap-5 md:grid-cols-2">
               <Field

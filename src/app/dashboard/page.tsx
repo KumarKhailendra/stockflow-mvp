@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+import { EmptyState, ErrorAlert, LoadingPanel } from "@/components/UiState";
+import { authHeaders, clearAuthSession, getStoredToken } from "@/lib/client-auth";
+
 type Product = {
   id: string;
   name: string;
@@ -18,10 +21,6 @@ type ProductsResponse = {
   message?: string;
   products?: Product[];
 };
-
-function getToken(): string | null {
-  return localStorage.getItem("stockflow_token");
-}
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -44,7 +43,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     async function fetchDashboardData() {
-      const token = getToken();
+      const token = getStoredToken();
 
       if (!token) {
         router.push("/login");
@@ -53,16 +52,12 @@ export default function DashboardPage() {
 
       try {
         const response = await fetch("/api/products", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: authHeaders(token),
         });
         const data = (await response.json()) as ProductsResponse;
 
         if (response.status === 401) {
-          localStorage.removeItem("stockflow_token");
-          localStorage.removeItem("stockflow_user");
-          document.cookie = "token=; path=/; max-age=0; samesite=lax";
+          clearAuthSession();
           router.push("/login");
           return;
         }
@@ -84,7 +79,7 @@ export default function DashboardPage() {
   }, [router]);
 
   return (
-    <main className="min-h-screen bg-zinc-50 px-6 py-8 text-zinc-950">
+    <main className="min-h-screen bg-zinc-50 px-4 py-6 text-zinc-950 sm:px-6 lg:py-8">
       <div className="mx-auto w-full max-w-7xl">
         <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
@@ -98,7 +93,7 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <div className="flex gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row">
             <Link
               className="flex h-11 items-center justify-center rounded-md border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100"
               href="/products"
@@ -114,16 +109,10 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        {error ? (
-          <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </div>
-        ) : null}
+        {error ? <div className="mb-4"><ErrorAlert message={error} /></div> : null}
 
         {isLoading ? (
-          <section className="rounded-lg border border-zinc-200 bg-white p-8 text-sm text-zinc-600 shadow-sm">
-            Loading dashboard...
-          </section>
+          <LoadingPanel message="Loading dashboard..." />
         ) : (
           <>
             <section className="grid gap-4 md:grid-cols-3">
@@ -152,9 +141,20 @@ export default function DashboardPage() {
               </div>
 
               {lowStockProducts.length === 0 ? (
-                <div className="p-8 text-sm text-zinc-600">
-                  No low stock products right now.
-                </div>
+                <EmptyState
+                  description={
+                    products.length === 0
+                      ? "Create products to start tracking inventory health."
+                      : "All tracked products are above their low stock threshold."
+                  }
+                  title={
+                    products.length === 0
+                      ? "No inventory yet"
+                      : "No low stock products"
+                  }
+                  actionHref={products.length === 0 ? "/products/new" : undefined}
+                  actionLabel={products.length === 0 ? "Create product" : undefined}
+                />
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[720px] text-left text-sm">
