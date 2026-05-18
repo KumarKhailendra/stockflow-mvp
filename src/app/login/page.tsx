@@ -77,8 +77,9 @@ export default function LoginPage() {
 
       localStorage.setItem("stockflow_token", data.token);
       localStorage.setItem("stockflow_user", JSON.stringify(data.user));
+      document.cookie = `token=${data.token}; path=/; max-age=604800; samesite=lax`;
 
-      router.push("/products");
+      router.push("/dashboard");
     } catch {
       setFormError("Unable to reach the server. Please try again.");
     } finally {

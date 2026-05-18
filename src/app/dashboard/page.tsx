@@ -1,0 +1,222 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+
+type Product = {
+  id: string;
+  name: string;
+  sku: string;
+  quantity: number;
+  costPrice: number;
+  sellingPrice: number;
+  lowStockThreshold: number;
+};
+
+type ProductsResponse = {
+  message?: string;
+  products?: Product[];
+};
+
+function getToken(): string | null {
+  return localStorage.getItem("stockflow_token");
+}
+
+export default function DashboardPage() {
+  const router = useRouter();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+
+  const lowStockProducts = useMemo(
+    () =>
+      products.filter(
+        (product) => product.quantity <= product.lowStockThreshold,
+      ),
+    [products],
+  );
+
+  const totalInventoryQuantity = useMemo(
+    () => products.reduce((total, product) => total + product.quantity, 0),
+    [products],
+  );
+
+  useEffect(() => {
+    async function fetchDashboardData() {
+      const token = getToken();
+
+      if (!token) {
+        router.push("/login");
+        return;
+      }
+
+      try {
+        const response = await fetch("/api/products", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        const data = (await response.json()) as ProductsResponse;
+
+        if (response.status === 401) {
+          localStorage.removeItem("stockflow_token");
+          localStorage.removeItem("stockflow_user");
+          document.cookie = "token=; path=/; max-age=0; samesite=lax";
+          router.push("/login");
+          return;
+        }
+
+        if (!response.ok || !data.products) {
+          setError(data.message ?? "Unable to load dashboard data.");
+          return;
+        }
+
+        setProducts(data.products);
+      } catch {
+        setError("Unable to reach the server.");
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    void fetchDashboardData();
+  }, [router]);
+
+  return (
+    <main className="min-h-screen bg-zinc-50 px-6 py-8 text-zinc-950">
+      <div className="mx-auto w-full max-w-7xl">
+        <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-widest text-teal-700">
+              Dashboard
+            </p>
+            <h1 className="mt-2 text-3xl font-semibold">Inventory overview</h1>
+            <p className="mt-2 text-sm text-zinc-600">
+              A focused snapshot of product count, inventory quantity, and low
+              stock items.
+            </p>
+          </div>
+
+          <div className="flex gap-3">
+            <Link
+              className="flex h-11 items-center justify-center rounded-md border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100"
+              href="/products"
+            >
+              View products
+            </Link>
+            <Link
+              className="flex h-11 items-center justify-center rounded-md bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
+              href="/products/new"
+            >
+              New product
+            </Link>
+          </div>
+        </header>
+
+        {error ? (
+          <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        ) : null}
+
+        {isLoading ? (
+          <section className="rounded-lg border border-zinc-200 bg-white p-8 text-sm text-zinc-600 shadow-sm">
+            Loading dashboard...
+          </section>
+        ) : (
+          <>
+            <section className="grid gap-4 md:grid-cols-3">
+              <StatCard
+                label="Total products"
+                value={products.length.toLocaleString()}
+              />
+              <StatCard
+                label="Total inventory quantity"
+                value={totalInventoryQuantity.toLocaleString()}
+              />
+              <StatCard
+                label="Low stock products"
+                tone={lowStockProducts.length > 0 ? "warning" : "default"}
+                value={lowStockProducts.length.toLocaleString()}
+              />
+            </section>
+
+            <section className="mt-6 overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-sm">
+              <div className="border-b border-zinc-200 px-5 py-4">
+                <h2 className="text-base font-semibold">Low stock products</h2>
+                <p className="mt-1 text-sm text-zinc-600">
+                  Products where quantity is less than or equal to the low stock
+                  threshold.
+                </p>
+              </div>
+
+              {lowStockProducts.length === 0 ? (
+                <div className="p-8 text-sm text-zinc-600">
+                  No low stock products right now.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[720px] text-left text-sm">
+                    <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500">
+                      <tr>
+                        <th className="px-4 py-3 font-semibold">Product</th>
+                        <th className="px-4 py-3 font-semibold">SKU</th>
+                        <th className="px-4 py-3 font-semibold">Quantity</th>
+                        <th className="px-4 py-3 font-semibold">Threshold</th>
+                        <th className="px-4 py-3 font-semibold">Selling price</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100">
+                      {lowStockProducts.map((product) => (
+                        <tr key={product.id} className="hover:bg-zinc-50">
+                          <td className="px-4 py-4 font-medium text-zinc-950">
+                            {product.name}
+                          </td>
+                          <td className="px-4 py-4 font-mono text-xs">
+                            {product.sku}
+                          </td>
+                          <td className="px-4 py-4 text-red-700">
+                            {product.quantity}
+                          </td>
+                          <td className="px-4 py-4">
+                            {product.lowStockThreshold}
+                          </td>
+                          <td className="px-4 py-4">
+                            ${product.sellingPrice.toFixed(2)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  tone = "default",
+}: {
+  label: string;
+  value: string;
+  tone?: "default" | "warning";
+}) {
+  const toneClass =
+    tone === "warning"
+      ? "border-amber-200 bg-amber-50 text-amber-900"
+      : "border-zinc-200 bg-white text-zinc-950";
+
+  return (
+    <div className={`rounded-lg border p-5 shadow-sm ${toneClass}`}>
+      <p className="text-sm font-medium text-zinc-600">{label}</p>
+      <p className="mt-3 text-3xl font-semibold">{value}</p>
+    </div>
+  );
+}
