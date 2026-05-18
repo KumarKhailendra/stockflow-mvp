@@ -7,6 +7,40 @@ const openApiDocument = {
     version: "0.1.0",
     description: "API documentation for the StockFlow MVP inventory SaaS.",
   },
+  components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: "http",
+        scheme: "bearer",
+        bearerFormat: "JWT",
+      },
+    },
+    schemas: {
+      ProductInput: {
+        type: "object",
+        required: [
+          "name",
+          "sku",
+          "quantity",
+          "costPrice",
+          "sellingPrice",
+          "lowStockThreshold",
+        ],
+        properties: {
+          name: { type: "string", example: "Wireless Barcode Scanner" },
+          sku: { type: "string", example: "SCN-001" },
+          description: {
+            type: "string",
+            example: "Handheld scanner for warehouse receiving.",
+          },
+          quantity: { type: "number", example: 25 },
+          costPrice: { type: "number", example: 45 },
+          sellingPrice: { type: "number", example: 79 },
+          lowStockThreshold: { type: "number", example: 5 },
+        },
+      },
+    },
+  },
   paths: {
     "/api/organizations": {
       post: {
@@ -149,6 +183,97 @@ const openApiDocument = {
           "500": {
             description: "Server, database, or JWT configuration error",
           },
+        },
+      },
+    },
+    "/api/products": {
+      get: {
+        tags: ["Products"],
+        summary: "List products",
+        description:
+          "Returns products for the authenticated user's organization only.",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          "200": { description: "Product list" },
+          "401": { description: "Missing or invalid token" },
+          "500": { description: "Server or database error" },
+        },
+      },
+      post: {
+        tags: ["Products"],
+        summary: "Create product",
+        description:
+          "Creates a product for the authenticated user's organization only.",
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/ProductInput" },
+            },
+          },
+        },
+        responses: {
+          "201": { description: "Product created" },
+          "400": { description: "Validation error or invalid JSON" },
+          "401": { description: "Missing or invalid token" },
+          "409": { description: "Duplicate SKU in organization" },
+          "500": { description: "Server or database error" },
+        },
+      },
+    },
+    "/api/products/{id}": {
+      put: {
+        tags: ["Products"],
+        summary: "Update product",
+        description:
+          "Updates a product only when it belongs to the authenticated user's organization.",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/ProductInput" },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Product updated" },
+          "400": { description: "Validation error, invalid JSON, or invalid id" },
+          "401": { description: "Missing or invalid token" },
+          "404": { description: "Product not found in organization" },
+          "409": { description: "Duplicate SKU in organization" },
+          "500": { description: "Server or database error" },
+        },
+      },
+      delete: {
+        tags: ["Products"],
+        summary: "Delete product",
+        description:
+          "Deletes a product only when it belongs to the authenticated user's organization.",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          "200": { description: "Product deleted" },
+          "400": { description: "Invalid product id" },
+          "401": { description: "Missing or invalid token" },
+          "404": { description: "Product not found in organization" },
+          "500": { description: "Server or database error" },
         },
       },
     },
